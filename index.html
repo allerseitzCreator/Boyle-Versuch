@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boyle-Versuch – erstellt von Markus Seitz</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1d2733;--mut:#5b6b7b;--ac:#1f6feb;--bd:#d5dce4;--ok:#e7f6ec;--okb:#2e9c58;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--card:#1b232c;--tx:#e6ecf2;--mut:#9fb0c0;--ac:#5aa2ff;--bd:#33414f;--ok:#17301f;--okb:#3fb56c}}
+:root[data-theme="dark"]{--bg:#12171d;--card:#1b232c;--tx:#e6ecf2;--mut:#9fb0c0;--ac:#5aa2ff;--bd:#33414f;--ok:#17301f;--okb:#3fb56c}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;padding:8px 12px;box-sizing:border-box;max-width:1500px;margin:0 auto}
+h1{font-size:1.2rem;margin:0}
+h1 .by{font-weight:400;font-size:.75em;color:var(--mut)}
+.ctr{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.g{background:transparent;color:var(--tx);border-color:var(--bd)}
+.msg{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;height:4.1em;overflow:auto;flex:none}
+.msg.ok{background:var(--ok);border-color:var(--okb)}
+.main{flex:1;min-height:0;display:flex;gap:8px}
+.p{flex:1 1 0;min-width:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 6px}
+.p h2{font-size:.9rem;margin:0 0 2px 2px}
+.cv{flex:1;min-height:0}
+canvas{width:100%;height:100%;object-fit:contain;display:block}
+.sd{flex:0 0 250px;min-width:0;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.bx{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:6px 10px}
+.st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;color:var(--mut);font-size:12.5px}
+.st b{color:var(--tx)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+caption{text-align:left;font-weight:600;padding-bottom:3px}
+th,td{border:1px solid var(--bd);padding:3px 6px;text-align:left}
+td:last-child{font-weight:600;white-space:nowrap}
+.eq{text-align:center;font-size:1.05rem}
+.au{margin:0;color:var(--mut);font-size:12.5px;flex:none}
+@media (max-width:820px){.main{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto}.sd{grid-column:1/3;flex:none;flex-direction:row;flex-wrap:wrap}.sd .bx{flex:1 1 200px}}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>Boyle-Versuch <span class="by">– erstellt von Markus Seitz</span></h1>
+<div class="ctr" id="ctr"></div>
+<div class="msg" id="msg"></div>
+<div class="main">
+<div class="p"><h2>Realexperiment</h2><div class="cv"><canvas id="L" width="440" height="560"></canvas></div></div>
+<div class="p"><h2>Teilchenebene (Ausschnitt im Kolben)</h2><div class="cv"><canvas id="R" width="440" height="560"></canvas></div></div>
+<aside class="sd">
+<div class="bx st">
+<span>Temperatur: <b id="tT">kalt</b></span><span>Gasteilchen: <b id="nG">0</b></span>
+<span>O₂: <b id="nO">0</b></span><span>N₂: <b id="nN">0</b></span>
+<span>C im Feststoff: <b id="nC">0</b></span><span>CO₂: <b id="nX">0</b></span>
+<span>C-Atome ges.: <b id="nCa">0</b></span><span>O-Atome ges.: <b id="nOa">0</b></span>
+</div>
+<div class="bx"><table><caption>Messwerte (Waage)</caption><tbody>
+<tr><td>vorher m₁</td><td id="m1">–</td></tr>
+<tr><td>nachher m₂</td><td id="m2">–</td></tr>
+<tr><td>Δm = m₂ − m₁</td><td id="dm">–</td></tr></tbody></table></div>
+<div class="bx eq">C + O₂ → CO₂</div>
+</aside>
+</div>
+<p class="au">Autor: Markus Seitz</p>
+</div>
+<script>
+const Lc=document.getElementById('L'),Rc=document.getElementById('R'),lx=Lc.getContext('2d'),rx=Rc.getContext('2d');
+const RC={x:220,y:330,r:120,rin:112},FN=22,FT=170,FNR=27,TW=20;
+const steps=[
+["1 Spülen mit O₂","Der Rundkolben ist zunächst mit Luft gefüllt (N₂ und O₂). Über einen Schlauch strömt Sauerstoff aus der Druckgasflasche ein und verdrängt den Stickstoff."],
+["2 Kohle einfüllen","Wenige Körner Aktivkohle (C) werden in den Kolben gegeben. Sie liegen am Boden."],
+["3 Verschließen","Der Kolben wird mit dem Lochstopfen verschlossen. Im Stopfen steckt ein Glasrohr mit Reduzierstück, darauf sitzt der Luftballon. Auch auf der Teilchenebene ist der Kolben nun dicht – es kann kein Gas mehr entweichen."],
+["4 Wiegen (vorher)","Der verschlossene Kolben mit Aktivkohle, Sauerstoff und Ballon wird auf die Waage gestellt. Der Messwert kommt in die Tabelle."],
+["5 Erhitzen","Der Kolben wird über der rauschenden Brennerflamme erhitzt, bis die Aktivkohle glüht. Die Teilchen werden schneller, das Gas dehnt sich aus – der Ballon bläht sich auf."],
+["6 Schütteln","Der Kolben wird vom Brenner genommen und kräftig geschüttelt. Die glühende Kohle trifft auf O₂-Moleküle: C + O₂ → CO₂. Weiter schütteln, bis alle Kohle verbraucht ist."],
+["7 Abkühlen","Der Kolben kühlt ab. Beobachte die Größe des Ballons."],
+["8 Wiegen (nachher)","Der abgekühlte Kolben wird erneut auf die Waage gestellt. Der Messwert kommt in die Tabelle."]];
+const S={};
+let msgEl=document.getElementById('msg'),ctr=document.getElementById('ctr'),btns=[];
+steps.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>act(i);ctr.appendChild(b);btns.push(b)});
+function fm(v){return String(v).replace('.',',')+" g"}
+function tab(){const g=id=>document.getElementById(id);g('m1').textContent=S.m1?fm(S.m1):'–';g('m2').textContent=S.m2?fm(S.m2):'–';g('dm').textContent=(S.m1&&S.m2)?fm((S.m2-S.m1).toFixed(2)):'–'}
+const rb=document.createElement('button');rb.textContent="↺ Neu";rb.className='g';rb.onclick=init;ctr.appendChild(rb);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function randIn(r){const a=rnd(0,6.283),d=Math.sqrt(Math.random())*r;return[RC.x+Math.cos(a)*d,RC.y+Math.sin(a)*d]}
+function mk(type,x,y){if(x===undefined){[x,y]=randIn(RC.rin-12)}const a=rnd(0,6.283);return{type,x,y,dx:Math.cos(a),dy:Math.sin(a),vx:0,vy:0,rot:rnd(0,6.283),w:rnd(-2,2),fl:0,sz:rnd(8,10.5),k:1,sh:Array.from({length:7},()=>rnd(.6,1))}}
+function init(){
+Object.assign(S,{s:0,busy:false,T:0,heat:false,shake:false,flush:false,stop:false,parts:[],pcs:[],ft:0,rt:0,t:0,oy:0,fo:0,ox:0,jy:0,ra:0,jt:0,tx:0,ty:0,tr:0,st:0,res:false,gas:false,cool:false,bal:false,wt:0,m:(140+Math.random()*20).toFixed(2),m1:null,m2:null});
+for(let i=0;i<10;i++)S.parts.push(mk('N'));for(let i=0;i<4;i++)S.parts.push(mk('O'));
+setMsg(steps[0][1]);upd();tab();}
+function setMsg(t,ok){msgEl.textContent=t;msgEl.className='msg'+(ok?' ok':'')}
+function act(i){
+if(S.busy||S.s!==i)return;
+if(i==0){S.parts.forEach(q=>{let n=0;while(hoseHit(q.x,q.y,gR(q)+2)&&n++<200){[q.x,q.y]=randIn(RC.rin-12)}});S.busy=true;S.flush=true;S.ft=0.4;S.fo=0;setMsg("Sauerstoff strömt aus der Druckgasflasche durch den Schlauch in den Kolben und spült die Luft aus …")}
+else if(i==1){const cls=[4,3,3].map((n,j)=>{const p=mk('K',RC.x-40+j*40+rnd(-8,8),RC.y-rnd(40,90));p.atoms=hexC(n);cR(p);S.parts.push(p);return p});for(let k=0;k<10;k++){const q=mk('L',RC.x+rnd(-30,30),RC.y-rnd(30,100));q.cl=cls[k<4?0:k<7?1:2];S.pcs.push(q)}S.s=2;setMsg(steps[2][1])}
+else if(i==2){S.stop=true;{const g=balG();S.parts.filter(q=>q.type==='O').sort(()=>Math.random()-.5).slice(0,3).forEach(q=>{for(let t=0;t<200;t++){const x=RC.x+rnd(-g.rx,g.rx),y=g.ey+rnd(-g.ry,g.ry*.6);if(okG(x,y,14,g)===3){q.x=x;q.y=y;break}}})}S.s=3;setMsg(steps[3][1])}
+else if(i==3||i==7){S.bal=true;S.busy=true;S.wt=0;setMsg("Der Kolben steht auf der Waage – Messwert wird abgelesen …")}
+else if(i==4){S.heat=true;S.busy=true;setMsg("Der Kolben wird erhitzt … die Aktivkohle beginnt zu glühen.")}
+else if(i==5){S.heat=false;S.shake=true;S.busy=true;S.rt=0;S.st=0;S.pcs.forEach(p=>{p.k0=p.k;p.life=rnd(4,10)});setMsg("Kräftig schütteln! Die glühende Kohle reagiert mit dem Sauerstoff …")}
+else if(i==6){S.cool=true;S.busy=true;setMsg("Der Kolben kühlt ab …")}
+upd();}
+function upd(){btns.forEach((b,i)=>b.disabled=S.busy||S.s!==i)}
+function hexC(n){const P=[];for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){const x=11*(i+j/2),y=11*j*0.866;P.push([x,y,Math.hypot(x,y)+Math.random()*.5])}P.sort((a,b)=>a[2]-b[2]);return P.slice(0,n).map(a=>[a[0],a[1]])}
+function cR(p){p.cr=6.5+Math.max(0,...p.atoms.map(a=>Math.hypot(a[0],a[1])))}
+function nCat(){return S.parts.reduce((s,p)=>s+(p.type==='K'?p.atoms.length:0),0)}
+function cnt(t){return S.parts.filter(p=>p.type===t).length}
+function bR(){const n=S.stop?S.parts.filter(p=>p.type!=='K').length:14;return 24*Math.cbrt(n/14*(1+1.6*S.T))}
+function wall(p){const isC=p.type==='K'||p.type==='L',fly=!isC||S.shake;
+const ex=p.x-RC.x,ey=p.y-RC.y,d=Math.hypot(ex,ey);
+const rl=RC.r-(p.type==='L'?p.sz*Math.max(p.k,.15):p.type==='K'?p.cr:({N:13,O:14,X:19}[p.type]))-3;
+if(d>rl){const nx=ex/d,ny=ey/d;p.x=RC.x+nx*rl;p.y=RC.y+ny*rl;
+if(!fly){const v=p.vx*nx+p.vy*ny;if(v>0){p.vx-=1.6*v*nx;p.vy-=1.6*v*ny}}
+else{const v=p.dx*nx+p.dy*ny;if(v>0){p.dx-=2*v*nx;p.dy-=2*v*ny;p.w=rnd(-3,3)}}}}
+function balG(){const rx=46*bR()/24,ry=rx*1.05,by=FT-32;return{rx,ry,ey:by-ry+4,by}}
+function gR(p){return {N:13,O:14,X:19}[p.type]}
+function gE(p){const h={N:6.5,O:7,X:12}[p.type],a={N:6.5,O:7,X:7}[p.type];return h*Math.abs(Math.cos(p.rot))+a}
+function okG(x,y,rp,g,e){const cx=RC.x;
+if(Math.hypot(x-RC.x,y-RC.y)<=RC.r-rp-3)return 1;
+const rc=e===undefined?Math.min(rp,TW-7):e,hw=y>FT+14?FNR-3:TW;
+if(y>=g.ey&&y<=RC.y&&Math.abs(x-cx)<=hw-rc)return 2;
+const a=g.rx-rp,b=g.ry-rp;if(a>0&&b>0&&((x-cx)/a)**2+((y-g.ey)/b)**2<=1)return 3;return 0}
+function wallG(p,px,py){const g=balG(),rp=gR(p),e=gE(p);if(okG(p.x,p.y,rp,g,e))return;
+const r=okG(px,py,rp,g,e);
+if(!r){const tx=py<FT?RC.x:RC.x,ty=py<FT?g.ey:RC.y,dx=tx-px,dy=ty-py,d=Math.hypot(dx,dy)||1;p.x=px+dx/d*3;p.y=py+dy/d*3;p.dx=dx/d;p.dy=dy/d;return}
+p.x=px;p.y=py;let nx,ny;
+if(r===1){nx=px-RC.x;ny=py-RC.y}
+else if(r===3){nx=(px-RC.x)/(g.rx*g.rx);ny=(py-g.ey)/(g.ry*g.ry)}
+else{const t=p.dy*0;if(okG(px,py+p.dy*4,rp,g,e)){nx=Math.sign(p.dx)||1;ny=0}else{nx=0;ny=Math.sign(p.dy)||1}}
+const d=Math.hypot(nx,ny)||1;nx/=d;ny/=d;const v=p.dx*nx+p.dy*ny;if(v>0){p.dx-=2*v*nx;p.dy-=2*v*ny;p.w=rnd(-3,3)}}
+function hoseHit(x,y,r){const qx=Math.max(199,Math.min(219,x)),qy=Math.min(300,y);return Math.hypot(x-qx,y-qy)<r}
+function hoseG(p,px,py){const r=gR(p);if(!hoseHit(p.x,p.y,r))return;
+if(!hoseHit(px,py,r)){p.x=px;p.y=py;if(py>300){p.dy=Math.abs(p.dy)}else{p.dx=(px<209?-1:1)*Math.abs(p.dx)}p.w=rnd(-3,3)}
+else{if(p.y>300)p.y+=3;else p.x+=p.x<209?-3:3}}
+function sep(L,rf){for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||.01,m=rf(a)+rf(b);
+if(d<m){const nx=dx/d,ny=dy/d,o=(m-d)/2;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;
+if(!S.shake){const rv=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rv<0){a.vx+=nx*rv/2;a.vy+=ny*rv/2;b.vx-=nx*rv/2;b.vy-=ny*rv/2}}}}}
+function step(dt){
+S.t+=dt;
+let tg=S.heat?1:S.shake?0.9:0;if(S.cool)tg=0;
+S.T+=(tg-S.T)*Math.min(1,dt*(S.cool?0.8:0.6));
+if(S.flush){S.ft+=dt;if(S.ft>0.35){S.ft=0;const N=S.parts.find(p=>p.type==='N'&&!p.out);if(N)N.out=true;if(S.fo<10){S.fo++;const q=mk('O',209,10);q.hs=true;q.rot=1.5708;S.parts.push(q)}if(!N&&S.fo>=10&&!S.parts.some(p=>p.type==='N'||p.hs)){S.flush=false;S.busy=false;S.s=1;setMsg("Der Kolben ist nun mit reinem Sauerstoff gefüllt. "+steps[1][1]);upd()}}}
+if(S.heat&&S.busy&&S.T>0.85){S.busy=false;S.s=5;setMsg("Die Aktivkohle glüht! Nimm den Kolben vom Brenner und schüttle ihn.");upd()}
+if(S.T>0.7&&S.heat)for(const p of S.pcs)p.k=Math.max(.6,p.k-0.08*dt);
+if(S.shake){S.st+=dt;
+for(const pc of S.pcs.slice()){pc.k=pc.k0*(1-S.st/pc.life);if(pc.k<=0){const cl=pc.cl;if(cl&&cl.atoms.length){let ai=0,am=-1;cl.atoms.forEach((a,i)=>{const d=Math.hypot(a[0],a[1]);if(d>am){am=d;ai=i}});const a=cl.atoms[ai],cs=Math.cos(cl.rot),sn=Math.sin(cl.rot),ax=cl.x+a[0]*cs-a[1]*sn,ay=cl.y+a[0]*sn+a[1]*cs;let best=null,bd=1e9;S.parts.forEach(o=>{if(o.type==='O'){const d=(o.x-ax)**2+(o.y-ay)**2;if(d<bd){bd=d;best=o}}});if(best){best.type='X';best.fl=1}cl.atoms.splice(ai,1);if(cl.atoms.length)cR(cl);else S.parts.splice(S.parts.indexOf(cl),1)}S.pcs.splice(S.pcs.indexOf(pc),1)}}
+if(!S.pcs.length){S.shake=false;S.busy=false;S.s=6;setMsg("Die gesamte Aktivkohle ist verbraucht – es ist nur noch Gas im Kolben. "+steps[6][1]);upd()}}
+if(S.cool&&S.T<0.03){S.cool=false;S.busy=false;S.s=7;setMsg("Der Ballon hat wieder seine Ausgangsgröße. "+steps[7][1]);upd()}
+if(S.bal&&S.busy){S.wt+=dt;if(S.wt>2.2){S.busy=false;
+if(S.s===3){S.m1=S.m;S.bal=false;S.s=4;setMsg("Messwert m₁ = "+fm(S.m)+" ist in die Tabelle eingetragen. "+steps[4][1])}
+else{S.m2=S.m;S.s=8;S.res=true;setMsg("Ergebnis: Der Ballon hat wieder seine Ausgangsgröße (das Volumen ist unverändert → gleiche Teilchenzahl in der Gasphase) und die Masse hat sich nicht geändert: m₂ = m₁. Es ging nichts verloren: Die Zahl der C-Atome und der O-Atome ist gleich geblieben – C und O₂ haben sich nur zu CO₂ umgeordnet (Massenerhaltung).",true)}
+tab();upd()}}
+const lift=S.shake||S.s>=6;
+S.oy+=((S.bal?12:lift?-18:0)-S.oy)*Math.min(1,dt*4);
+if(S.shake){S.jt-=dt;if(S.jt<=0){S.jt=0.06;S.tx=rnd(-18,18);S.ty=rnd(-10,10);S.tr=rnd(-.16,.16)}}else{S.tx=S.ty=S.tr=0}
+const jf=Math.min(1,dt*18);S.ox+=(S.tx-S.ox)*jf;S.jy+=(S.ty-S.jy)*jf;S.ra+=(S.tr-S.ra)*jf;
+const sp=70*(0.45+S.T)*(S.shake?1.25:1);
+for(const p of S.parts.concat(S.pcs)){
+if(p.hs){p.y+=160*dt;p.x=209;p.rot=1.5708;if(p.y>=318){p.hs=false;p.fl=1;const a=rnd(.5,2.6);p.dx=Math.cos(a);p.dy=Math.sin(a)}continue}
+if(p.out){const v=160*dt;let tx,ty;
+if(!p.wp){if(p.x<226&&p.y<330){tx=p.x;ty=330}else p.wp=p.x<226?1:2}
+if(p.wp===1){tx=233;ty=330}else if(p.wp===2){tx=233;ty=FT+40}else if(p.wp>=3){tx=233;ty=-40}
+const ddx=tx-p.x,ddy=ty-p.y,dd=Math.hypot(ddx,ddy)||1;if(dd<=v){p.x=tx;p.y=ty;p.wp=(p.wp||0)+1}else{p.x+=ddx/dd*v;p.y+=ddy/dd*v}
+p.rot=1.5708;if(p.y<-30){S.parts.splice(S.parts.indexOf(p),1)}continue}
+const isC=p.type==='K'||p.type==='L',fly=!isC||S.shake;
+p.fl=Math.max(0,p.fl-dt*2);if(fly)p.rot+=p.w*dt;
+if(!isC&&S.stop&&p.y<255&&Math.abs(p.x-RC.x)<50){const tg=Math.round((p.rot-1.5708)/Math.PI)*Math.PI+1.5708;p.rot+=(tg-p.rot)*Math.min(1,dt*8);p.w=0}else if(!isC&&p.w===0)p.w=rnd(-2,2);
+const px=p.x,py=p.y;
+if(!fly){p.vy+=500*dt;p.vx*=0.97;p.vy*=0.97;p.x+=p.vx*dt;p.y+=p.vy*dt}
+else{const k=isC?2.4:1;p.x+=p.dx*sp*k*dt;p.y+=p.dy*sp*k*dt}
+if(!isC&&S.stop)wallG(p,px,py);else wall(p);if(!isC&&S.flush)hoseG(p,px,py)}
+for(let it=0;it<4;it++){sep(S.parts.filter(q=>q.type==='K'),q=>q.cr);sep(S.pcs,q=>.85*q.sz*Math.max(q.k,.15));S.parts.concat(S.pcs).forEach(q=>{if(q.type==='K'||q.type==='L')wall(q)})}
+if(Math.random()<0.02)for(const p of S.parts.concat(S.pcs))if((p.type!=='K'&&p.type!=='L')||S.shake){const a=Math.atan2(p.dy,p.dx)+rnd(-.1,.1);p.dx=Math.cos(a);p.dy=Math.sin(a)}
+}
+function fp(c,cx,cy,R,nh,top){const h=Math.sqrt(R*R-nh*nh);const a0=Math.atan2(-h,-nh),a1=Math.atan2(-h,nh);c.beginPath();c.moveTo(cx-nh,top);c.lineTo(cx-nh,cy-h);c.arc(cx,cy,R,a0,a1,true);c.lineTo(cx+nh,top)}
+function atom(c,x,y,r,col,glow){c.save();if(glow){c.shadowColor='#ff8a00';c.shadowBlur=14}c.beginPath();c.arc(x,y,r,0,6.283);c.fillStyle=col;c.fill();c.restore();c.lineWidth=1;c.strokeStyle='rgba(0,0,0,.45)';c.stroke()}
+const COL={O:'#e5383b',N:'#3a6ea5',C:'#2a2a2a'};
+function mol(c,t,x,y,rot,fl,glow,k){k=k||1;const cs=Math.cos(rot),sn=Math.sin(rot);
+if(fl>0){c.beginPath();c.arc(x,y,22*k*fl+8,0,6.283);c.fillStyle='rgba(255,200,60,'+(fl*.5)+')';c.fill()}
+if(t==='C')atom(c,x,y,6*k,COL.C,glow);
+else if(t==='O'){atom(c,x-7*k*cs,y-7*k*sn,7*k,COL.O);atom(c,x+7*k*cs,y+7*k*sn,7*k,COL.O)}
+else if(t==='N'){atom(c,x-6.5*k*cs,y-6.5*k*sn,6.5*k,COL.N);atom(c,x+6.5*k*cs,y+6.5*k*sn,6.5*k,COL.N)}
+else{atom(c,x-12*k*cs,y-12*k*sn,7*k,COL.O);atom(c,x+12*k*cs,y+12*k*sn,7*k,COL.O);atom(c,x,y,5*k,COL.C)}}
+function drawR(){
+const c=rx;c.clearRect(0,0,440,560);c.fillStyle='#f7f9fc';c.fillRect(0,0,440,560);
+c.save();c.translate(S.ox,S.jy*0.5-12);c.translate(220,330);c.rotate(S.ra);c.translate(-220,-330);fp(c,RC.x,RC.y,RC.r,FNR,FT);c.fillStyle='rgba(190,220,255,.35)';c.fill();
+if(S.T>0.02){fp(c,RC.x,RC.y,RC.r,FNR,FT);c.fillStyle='rgba(255,110,0,'+(0.22*S.T)+')';c.fill()}
+c.lineWidth=4;c.strokeStyle='#7fa3c4';c.stroke();
+if(S.stop)drawTopR(c);
+if(S.flush){c.fillStyle='#e9eef3';c.fillRect(200,0,18,300);c.beginPath();c.moveTo(200,0);c.lineTo(200,300);c.moveTo(218,0);c.lineTo(218,300);c.strokeStyle='#6b7885';c.lineWidth=2.5;c.stroke();
+c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText("Schlauch zur Druckgasflasche",252,60);c.fillText("N₂ entweicht ↑",252,150)}
+const hot=S.T>0.7;
+for(const p of S.parts)if(p.type!=='K')mol(c,p.type,p.x,p.y,p.rot,p.fl,false);for(const p of S.parts)if(p.type==='K'){const cs=Math.cos(p.rot),sn=Math.sin(p.rot);for(const a of p.atoms)atom(c,p.x+a[0]*cs-a[1]*sn,p.y+a[0]*sn+a[1]*cs,6,COL.C,hot)}c.restore();if(S.stop){c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText("gestrichelt: Ausgangsgröße",8,20)}
+c.fillStyle='#5b6b7b';c.font='13px system-ui,sans-serif';c.textAlign='center';
+c.fillText(S.T>0.15?"Teilchen bewegen sich schneller":"Teilchen bewegen sich langsamer",220,486);
+c.fillText("(Teilchen stark vergrößert dargestellt)",220,503);
+const lg=[['N','N₂'],['O','O₂'],['C','C-Atom'],['X','CO₂']];
+lg.forEach((l,i)=>{const x=60+i*100;mol(c,l[0],x,530,0,0,false,0.9);c.textAlign='left';c.fillStyle='#1d2733';c.font='14px system-ui,sans-serif';c.fillText(l[1],x+(l[0]==='X'?24:16),535)});
+}
+function oEll(c,cx,ey,rx,ry,hw){const d=Math.asin(Math.min(.99,hw/rx));c.beginPath();c.ellipse(cx,ey,rx,ry,0,Math.PI/2+d,Math.PI/2-d+2*Math.PI);return ey+ry*Math.cos(d)}
+function drawTopR(c){const cx=RC.x,top=FT,W=TW,g=balG();
+const yg=g.ey+g.ry*Math.cos(Math.asin(Math.min(.99,(W+1.5)/g.rx)));
+c.fillStyle='rgba(190,220,255,.35)';c.fillRect(cx-W,yg-2,2*W,top-yg+2);if(S.T>0.02){c.fillStyle='rgba(255,110,0,'+(0.22*S.T)+')';c.fillRect(cx-W,yg-2,2*W,top-yg+2)}
+c.beginPath();c.ellipse(cx,g.ey,g.rx,g.ry,0,0,6.283);c.fillStyle='rgba(225,70,80,.16)';c.fill();
+oEll(c,cx,g.ey,g.rx,g.ry,W+1.5);c.lineWidth=2;c.strokeStyle='rgba(200,40,55,.75)';c.stroke();
+c.beginPath();c.ellipse(cx-g.rx*.4,g.ey-g.ry*.45,g.rx*.12,g.ry*.2,-.5,0,6.283);c.fillStyle='rgba(255,255,255,.45)';c.fill();
+c.save();c.setLineDash([4,4]);c.strokeStyle='#5b6b7b';c.lineWidth=1;oEll(c,cx,g.by-48.3+4,46,48.3,W+1.5);c.stroke();c.restore();
+c.fillStyle='#8a5a3a';
+c.beginPath();c.moveTo(cx-FNR-6,top-14);c.lineTo(cx-W-3,top-14);c.lineTo(cx-W-3,top+14);c.lineTo(cx-FNR+1,top+14);c.closePath();c.fill();
+c.beginPath();c.moveTo(cx+FNR+6,top-14);c.lineTo(cx+W+3,top-14);c.lineTo(cx+W+3,top+14);c.lineTo(cx+FNR-1,top+14);c.closePath();c.fill();
+c.strokeStyle='#7fa3c4';c.lineWidth=3;c.beginPath();c.moveTo(cx-W-1.5,yg);c.lineTo(cx-W-1.5,top+14);c.moveTo(cx+W+1.5,yg);c.lineTo(cx+W+1.5,top+14);c.stroke();
+c.fillStyle='rgba(165,34,48,.55)';c.fillRect(cx-W-6,yg,6,9);c.fillRect(cx+W,yg,6,9);
+c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';
+c.fillText("Luftballon",cx+g.rx+8,g.ey);c.fillText("Lochstopfen",cx+FNR+12,top+4);c.textAlign="right";c.fillText("Glasrohr",cx-W-10,g.by+12)}
+function drawTop(c,cx,top,lab){
+c.fillStyle='#8a5a3a';
+c.beginPath();c.moveTo(cx-28,top-14);c.lineTo(cx-5,top-14);c.lineTo(cx-5,top+14);c.lineTo(cx-20,top+14);c.closePath();c.fill();
+c.beginPath();c.moveTo(cx+28,top-14);c.lineTo(cx+5,top-14);c.lineTo(cx+5,top+14);c.lineTo(cx+20,top+14);c.closePath();c.fill();
+c.fillStyle='rgba(235,245,255,.95)';c.strokeStyle='#7fa3c4';c.lineWidth=1.5;
+c.fillRect(cx-5,top-48,10,84);
+c.beginPath();c.moveTo(cx-5,top-48);c.lineTo(cx-9,top-62);c.lineTo(cx+9,top-62);c.lineTo(cx+5,top-48);c.closePath();c.fill();
+const r=bR(),ry=r*1.15,by=top-66;
+c.beginPath();c.ellipse(cx,by-ry+4,r,ry,0,0,6.283);c.fillStyle='rgba(225,70,80,.25)';c.fill();
+const yg=oEll(c,cx,by-ry+4,r,ry,9);c.lineWidth=1.5;c.strokeStyle='rgba(200,40,55,.8)';c.stroke();
+c.beginPath();c.moveTo(cx-5,top+36);c.lineTo(cx-5,top-48);c.lineTo(cx-9,top-62);c.lineTo(cx-9,yg);c.moveTo(cx+5,top+36);c.lineTo(cx+5,top-48);c.lineTo(cx+9,top-62);c.lineTo(cx+9,yg);c.strokeStyle='#7fa3c4';c.lineWidth=1.5;c.stroke();
+c.beginPath();c.ellipse(cx-r*.35,by-ry*1.35,r*.18,ry*.25,-.5,0,6.283);c.fillStyle='rgba(255,255,255,.4)';c.fill();
+c.fillStyle='#a52230';c.fillRect(cx-12,by-2,4,8);c.fillRect(cx+8,by-2,4,8);
+c.save();c.setLineDash([4,4]);c.strokeStyle='#5b6b7b';c.lineWidth=1;oEll(c,cx,by-24*1.15+4,24,24*1.15,9);c.stroke();c.restore();
+c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';
+c.fillText("Luftballon",cx+r+8,by-ry);c.fillText("Reduzierstück",cx+14,top-52);c.fillText("Lochstopfen mit Glasrohr",cx+32,top+8)}
+function hosePath(c){c.beginPath();c.moveTo(40,358);c.lineTo(40,150);c.lineTo(212,150);c.lineTo(212,300)}
+function drawL(){
+const c=lx;c.clearRect(0,0,440,560);
+const g=c.createLinearGradient(0,0,0,560);g.addColorStop(0,'#eef4fb');g.addColorStop(1,'#dde6ef');c.fillStyle=g;c.fillRect(0,0,440,560);
+c.fillStyle='#b9a58a';c.fillRect(0,540,440,20);
+c.fillStyle='#7a828a';c.fillRect(205,505,30,35);c.fillStyle='#5f666d';c.fillRect(196,533,48,7);c.fillStyle='#454b51';c.fillRect(205,497,30,10);
+c.font='12px system-ui,sans-serif';c.textAlign='left';
+if(S.heat){for(let k=0;k<3;k++){const w=[16,11,6][k],h=[52,40,26][k]+Math.random()*8;c.beginPath();c.moveTo(220-w,497);c.quadraticCurveTo(220-w,497-h*.6,220+Math.sin(S.t*30+k)*3,497-h);c.quadraticCurveTo(220+w,497-h*.6,220+w,497);c.closePath();c.fillStyle=['rgba(70,110,255,.8)','rgba(255,170,40,.85)','rgba(255,245,170,.9)'][k];c.fill()}
+c.fillStyle='#5b6b7b';c.fillText("rauschende Flamme",250,470)}
+c.fillStyle='#5b6b7b';c.fillText("Brenner",250,525);
+c.fillStyle='#2f6fb5';c.fillRect(18,395,44,145);c.beginPath();c.ellipse(40,395,22,18,0,Math.PI,0);c.fill();
+c.fillStyle='#8a929a';c.fillRect(34,362,12,16);c.fillRect(29,358,22,6);
+c.save();c.translate(45,467);c.rotate(-Math.PI/2);c.fillStyle='#fff';c.font='bold 15px system-ui,sans-serif';c.textAlign='center';c.fillText("Sauerstoff",0,0);c.restore();
+c.fillStyle='#5b6b7b';c.font='11px system-ui,sans-serif';c.textAlign='left';c.fillText("Druckgasflasche",4,346);
+if(S.bal){c.fillStyle='#cfd6dd';c.strokeStyle='#8a97a3';c.lineWidth=1.5;c.fillRect(130,475,180,65);c.strokeRect(130,475,180,65);
+c.fillStyle='#9aa5af';c.fillRect(140,462,160,13);c.fillStyle='#1f2a24';c.fillRect(150,490,140,32);
+c.fillStyle='#7cff9b';c.font='bold 20px monospace';c.textAlign='center';c.fillText((S.busy&&S.wt<1.2)?"– – , – –":fm(S.m),220,513);
+c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText("Waage",316,510)}
+c.save();c.translate(S.ox,S.oy+S.jy);c.translate(220,330);c.rotate(S.ra);c.translate(-220,-330);
+const cx=RC.x,cy=RC.y,R=RC.r,top=FT;
+fp(c,cx,cy,R,FN,top);c.fillStyle='rgba(190,220,255,.35)';c.fill();
+if(S.T>0.02){const gr=c.createRadialGradient(cx,cy+R,5,cx,cy+R,R*1.5);gr.addColorStop(0,'rgba(255,110,0,'+(0.5*S.T)+')');gr.addColorStop(1,'rgba(255,110,0,0)');fp(c,cx,cy,R,FN,top);c.fillStyle=gr;c.fill()}
+const hot=S.T>0.7;
+for(const p of S.pcs){c.save();if(hot){c.shadowColor='#ff7a00';c.shadowBlur=14}c.beginPath();for(let i=0;i<7;i++){const a=p.rot+i*0.8976,r=p.sz*p.sh[i]*Math.max(p.k,0.05),X=p.x+Math.cos(a)*r,Y=p.y+Math.sin(a)*r;i?c.lineTo(X,Y):c.moveTo(X,Y)}c.closePath();c.fillStyle=hot?'#ff9a2e':'#2f2f2f';c.fill();c.lineWidth=1.2;c.strokeStyle=hot?'#c2410c':'#000';c.stroke();c.restore()}
+fp(c,cx,cy,R,FN,top);c.lineWidth=4;c.strokeStyle='#7fa3c4';c.stroke();
+if(S.flush){c.lineCap='round';c.lineJoin='round';hosePath(c);c.strokeStyle='#4a525a';c.lineWidth=7;c.stroke();c.lineCap='butt';
+for(let k=0;k<8;k++){const u=((S.t*0.5+k/8)%1)*530;let x,y;if(u<208){x=40;y=358-u}else if(u<380){x=40+(u-208);y=150}else{x=212;y=150+(u-380)}c.beginPath();c.arc(x,y,3,0,6.283);c.fillStyle='#e5383b';c.fill()}
+c.fillStyle='#1d2733';c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText("Schlauch",60,140)}
+if(S.stop)drawTop(c,cx,top,true);
+c.fillStyle='#5b6b7b';c.textAlign='center';c.fillText("Rundkolben",cx,cy+R+16);
+if(S.shake){c.fillStyle='#e5383b';c.font='bold 16px system-ui,sans-serif';c.fillText("Schütteln!",cx,cy+R+36)}
+c.restore();if(S.stop){c.fillStyle='#5b6b7b';c.font='12px system-ui,sans-serif';c.textAlign='left';c.fillText("gestrichelt: Ausgangsgröße",8,20)}
+}
+function loop(t){const dt=Math.min(0.05,(t-(loop.l||t))/1000);loop.l=t;step(dt);drawL();drawR();
+document.getElementById('tT').textContent=S.T<0.1?'kalt':S.T<0.7?'warm':S.T<0.9?'heiß':'glühend heiß';
+document.getElementById('nO').textContent=cnt('O');document.getElementById('nN').textContent=cnt('N');
+document.getElementById('nC').textContent=nCat();document.getElementById('nX').textContent=cnt('X');
+document.getElementById('nG').textContent=S.parts.length-cnt('K');document.getElementById('nCa').textContent=nCat()+cnt('X');document.getElementById('nOa').textContent=2*(cnt('O')+cnt('X'));
+requestAnimationFrame(loop)}
+init();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
